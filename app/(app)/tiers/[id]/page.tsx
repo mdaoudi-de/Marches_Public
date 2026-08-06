@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, RefreshCw, ShieldCheck, Check } from "lucide-react";
+import { ArrowLeft, RefreshCw, ShieldCheck, Check, FileText } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
 import {
-  PageHeader, Card, CardHeader, CardBody, StatCard, Badge, Button, Field, Input, Select, Textarea, Progress, EmptyState,
+  PageHeader, Card, CardHeader, CardBody, StatCard, Badge, Button, LinkButton, Field, Input, Select, Textarea, Progress, EmptyState,
 } from "@/components/ui";
 import { RiskBadge, DecisionBadge, DocControlBadge, StageBadge } from "@/components/badges";
 import {
@@ -72,11 +72,16 @@ export default async function TierDetail({ params }: { params: Promise<{ id: str
       <PageHeader
         title={<span className="flex flex-wrap items-center gap-3">{p.denomination} {p.riskLevel && <RiskBadge value={p.riskLevel} />} {p.decision && <DecisionBadge value={p.decision} />}</span>}
         subtitle={<span className="flex items-center gap-2"><StageBadge value={p.stage} /> {p.supplier && <>· fournisseur <Link href={`/fournisseurs/${p.supplier.id}`} className="text-brand-700 hover:underline">{p.supplier.name}</Link></>}</span>}
-        actions={canEdit && (
-          <form action={rescoreProfile.bind(null, p.id)}>
-            <Button type="submit" variant="outline"><RefreshCw className="h-4 w-4" /> Recalculer le score</Button>
-          </form>
-        )}
+        actions={
+          <>
+            <LinkButton href={`/api/export/tiers/${p.id}`} variant="outline"><FileText className="h-4 w-4" /> Extraire en PDF</LinkButton>
+            {canEdit && (
+              <form action={rescoreProfile.bind(null, p.id)}>
+                <Button type="submit" variant="outline"><RefreshCw className="h-4 w-4" /> Recalculer le score</Button>
+              </form>
+            )}
+          </>
+        }
       />
 
       {/* 8.6 Scoring — synthèse */}

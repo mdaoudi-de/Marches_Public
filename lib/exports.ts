@@ -2,7 +2,11 @@ import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 import { ecartJours, marketProgress } from "@/lib/ecarts";
 import { formatDate, formatFC, humanDelay } from "@/lib/utils";
-import { NATURE_LABELS, MARKET_STATUS_LABELS, PROCEDURE_LABELS, label } from "@/lib/enums";
+import {
+  NATURE_LABELS, MARKET_STATUS_LABELS, PROCEDURE_LABELS,
+  RUBRIC_LABELS, CONTROL_LABELS, RISK_LEVEL_LABELS, DECISION_LABELS,
+  DD_QUESTION_LABELS, ANSWER_LABELS, DD_RISKY_ANSWER, label,
+} from "@/lib/enums";
 
 type StepRow = {
   phaseName: string; stepName: string; stepKind: string;
@@ -16,6 +20,9 @@ export type ExportMarket = {
 };
 
 const NATURES: (keyof typeof NATURE_LABELS)[] = ["TRAVAUX", "FOURNITURES_SERVICES", "PRESTATIONS_INTELLECTUELLES"];
+
+/** Masque toute étape de pré-qualification dans les exports (demande référent). */
+const isPrequalPhase = (phaseName: string) => /pr[ée]-?qualification/i.test(phaseName);
 
 /* ------------------------------------------------------------------- Excel */
 export async function buildPpmExcel(markets: ExportMarket[]): Promise<Buffer> {
@@ -50,6 +57,7 @@ export async function buildPpmExcel(markets: ExportMarket[]): Promise<Buffer> {
       hr.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } }));
 
       for (const s of m.steps) {
+        if (isPrequalPhase(s.phaseName)) continue; // pré-qualification masquée (demande référent)
         if (s.stepKind === "MONTANT") {
           ws.addRow([s.phaseName, s.stepName,
             s.plannedAmountFC != null ? formatFC(s.plannedAmountFC) : "—",
@@ -97,6 +105,7 @@ export function buildPpmPdf(markets: ExportMarket[], single: boolean): Promise<B
       if (single) {
         doc.moveDown(0.3);
         for (const s of m.steps) {
+          if (isPrequalPhase(s.phaseName)) continue; // pré-qualification masquée
           if (s.stepKind === "MONTANT") {
             doc.fontSize(8).fillColor("#555").text(`   • ${s.stepName} — prévu ${s.plannedAmountFC != null ? formatFC(s.plannedAmountFC) : "—"} / réel ${s.actualAmountFC != null ? formatFC(s.actualAmountFC) : "—"}`);
           } else {
@@ -129,4 +138,67 @@ export async function buildJournalExcel(logs: LogRow[]): Promise<Buffer> {
   }
   const arrayBuffer = await wb.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);
+}
+
+/* --------------------------------------------- PDF fiche Tiers (Module 8) */
+export type ExportTier = {
+  denomination: string;
+  supplierName: string | null;
+  riskScore: number | null;
+  riskLevel: string | null;
+  decision: string | null;
+  recommendation: string | null;
+  mitigation: string | null;
+  rubrics: { rubricKey: string; weightPct: number; riskScore: number; justification: string | null }[];
+  controls: { controlKey: string; triggered: boolean; computed: boolean }[];
+  docs: { ok: number; expired: number; missing: number; total: number };
+  answers: { questionKey: string; answer: string }[];
+};
+
+export function buildTiersPdf(t: ExportTier): Promise<Buffer> {
+  return pdfToBuffer((doc) => {
+    doc.fontSize(9).fillColor("#0d9488").text("PROBITECH · FONAREV", { align: "right" });
+    doc.fontSize(17).fillColor("#134e4a").text("Fiche de due diligence — Tiers", { align: "left" });
+    doc.moveDown(0.2);
+    doc.fontSize(13).fillColor("#111").text(t.denomination);
+    doc.fontSize(9).fillColor("#666").text(
+      `${t.supplierName ? `Fournisseur lié : ${t.supplierName} · ` : ""}Édité le ${formatDate(new Date())}`,
+    );
+    doc.moveDown(0.6);
+
+    doc.fontSize(11).fillColor("#0d9488").text("Score de risque");
+    doc.fontSize(22).fillColor("#111").text(`${t.riskScore != null ? Math.round(t.riskScore) : "—"} / 100`);
+    doc.fontSize(10).fillColor("#333").text(`Niveau : ${label(RISK_LEVEL_LABELS, t.riskLevel)}   ·   Décision : ${label(DECISION_LABELS, t.decision)}`);
+    if (t.recommendation) doc.fontSize(9).fillColor("#555").text(`Recommandation : ${t.recommendation}`);
+    if (t.mitigation) doc.fontSize(9).fillColor("#555").text(`Mesures : ${t.mitigation}`);
+    doc.moveDown(0.6);
+
+    doc.fontSize(11).fillColor("#0d9488").text("Rubriques pondérées (8.6)");
+    doc.moveDown(0.2);
+    for (const r of t.rubrics) {
+      doc.fontSize(9).fillColor("#333").text(`   • ${label(RUBRIC_LABELS, r.rubricKey)}  (${r.weightPct}%)  —  risque ${Math.round(r.riskScore)}/100`);
+    }
+    doc.moveDown(0.5);
+
+    doc.fontSize(11).fillColor("#0d9488").text("Points de contrôle interne");
+    doc.moveDown(0.2);
+    for (const c of t.controls) {
+      doc.fontSize(9).fillColor(c.triggered ? "#b91c1c" : "#15803d")
+        .text(`   ${c.controlKey}  ${c.triggered ? "Déclenché" : "Conforme"}${c.computed ? "" : " (manuel)"}  —  ${label(CONTROL_LABELS, c.controlKey)}`);
+    }
+    doc.moveDown(0.5);
+
+    doc.fontSize(11).fillColor("#0d9488").text("Collecte documentaire");
+    doc.fontSize(9).fillColor("#333").text(`   ${t.docs.ok}/${t.docs.total} conformes · ${t.docs.expired} expirées · ${t.docs.missing} manquantes`);
+    doc.moveDown(0.4);
+    doc.fontSize(11).fillColor("#0d9488").text("Questionnaire de due diligence");
+    for (const a of t.answers) {
+      const risky = a.answer === (DD_RISKY_ANSWER as Record<string, string>)[a.questionKey];
+      doc.fontSize(9).fillColor(risky ? "#b91c1c" : "#333")
+        .text(`   • ${label(DD_QUESTION_LABELS, a.questionKey)}  →  ${label(ANSWER_LABELS, a.answer)}`);
+    }
+
+    doc.moveDown(1);
+    doc.fontSize(8).fillColor("#999").text("Document généré par Probitech — Module 8 Screening & Due Diligence. Données de démonstration.", { align: "center" });
+  });
 }
