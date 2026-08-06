@@ -159,15 +159,17 @@ export function StatCard({
   hint,
   tone = "slate",
   icon,
+  href,
 }: {
   label: string;
   value: React.ReactNode;
   hint?: React.ReactNode;
   tone?: Tone;
   icon?: React.ReactNode;
+  href?: string;
 }) {
-  return (
-    <Card className="p-4">
+  const body = (
+    <Card className={cn("p-4", href && "cursor-pointer transition-shadow hover:shadow-md hover:ring-1 hover:ring-brand-200")}>
       <div className="flex items-center justify-between">
         <p className="text-sm font-medium text-slate-500">{label}</p>
         {icon && <span className={cn("rounded-md p-1.5", toneClasses[tone])}>{icon}</span>}
@@ -176,6 +178,7 @@ export function StatCard({
       {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
     </Card>
   );
+  return href ? <Link href={href} className="block">{body}</Link> : body;
 }
 
 /* ------------------------------------------------------------- Empty state */

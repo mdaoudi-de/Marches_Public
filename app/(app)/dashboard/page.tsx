@@ -32,23 +32,23 @@ export default async function DashboardPage() {
   });
   topAlerts.sort((a, b) => (a.severity === "CRITIQUE" ? -1 : 1) - (b.severity === "CRITIQUE" ? -1 : 1));
 
-  // Répartitions
+  // Répartitions (cliquables → page concernée)
   const statusData = (Object.keys(MARKET_STATUS_LABELS) as (keyof typeof MARKET_STATUS_LABELS)[])
-    .map((k) => ({ name: MARKET_STATUS_LABELS[k], value: markets.filter((m) => m.status === k).length, color: MARKET_STATUS_TONE[k] }))
+    .map((k) => ({ name: MARKET_STATUS_LABELS[k], value: markets.filter((m) => m.status === k).length, color: MARKET_STATUS_TONE[k], href: `/ppm?status=${k}` }))
     .filter((d) => d.value > 0);
 
   const natureData = (Object.keys(NATURE_SHORT) as (keyof typeof NATURE_SHORT)[])
-    .map((k) => ({ name: NATURE_SHORT[k], value: markets.filter((m) => m.nature === k).length }));
+    .map((k) => ({ name: NATURE_SHORT[k], value: markets.filter((m) => m.nature === k).length, href: `/ppm?nature=${k}` }));
 
   const alertTypeData = (Object.keys(ALERT_TYPE_LABELS) as (keyof typeof ALERT_TYPE_LABELS)[])
-    .map((k) => ({ name: label(ALERT_TYPE_LABELS, k).split(" ").slice(0, 2).join(" "), value: topAlerts.filter((a) => a.type === k).length }))
+    .map((k) => ({ name: label(ALERT_TYPE_LABELS, k).split(" ").slice(0, 2).join(" "), value: topAlerts.filter((a) => a.type === k).length, href: "/alertes" }))
     .filter((d) => d.value > 0);
 
   const topRetards = progresses
     .filter((x) => x.p.retardMoyen != null && x.p.retardMoyen > 0)
     .sort((a, b) => (b.p.retardMoyen! - a.p.retardMoyen!))
     .slice(0, 6)
-    .map((x) => ({ name: x.m.reference, value: x.p.retardMoyen!, color: x.p.retardMoyen! > 15 ? "red" : "amber" }));
+    .map((x) => ({ name: x.m.reference, value: x.p.retardMoyen!, color: x.p.retardMoyen! > 15 ? "red" : "amber", href: `/ppm/${x.m.id}` }));
 
   const audit = await prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 7, include: { user: { select: { fullName: true } } } });
 
@@ -57,13 +57,13 @@ export default async function DashboardPage() {
       <PageHeader title="Tableau de bord" subtitle="Pilotage des marchés publics — synthèse au 15/07/2026" />
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-        <StatCard label="Marchés" value={markets.length} hint={`${enCours} en cours`} tone="blue" icon={<Briefcase className="h-4 w-4" />} />
-        <StatCard label="Exécution globale" value={`${tauxGlobal}%`} hint={`${realizedSteps}/${totalSteps} étapes`} tone="green" icon={<TrendingUp className="h-4 w-4" />} />
-        <StatCard label="Marchés en retard" value={enRetard} tone={enRetard ? "red" : "green"} icon={<AlertTriangle className="h-4 w-4" />} />
-        <StatCard label="Tiers à risque" value={tiersARisque} hint="élevé / critique" tone={tiersARisque ? "red" : "green"} icon={<ShieldCheck className="h-4 w-4" />} />
-        <StatCard label="Alertes actives" value={activeAlerts} hint="voir les alertes" tone="amber" icon={<Bell className="h-4 w-4" />} />
-        <StatCard label="Budget total" value={formatCompactFC(budgetTotal)} tone="violet" icon={<Wallet className="h-4 w-4" />} />
-        <StatCard label="Contractualisé" value={formatCompactFC(contractualise)} tone="slate" icon={<FileSignature className="h-4 w-4" />} />
+        <StatCard label="Marchés" value={markets.length} hint={`${enCours} en cours`} tone="blue" icon={<Briefcase className="h-4 w-4" />} href="/ppm" />
+        <StatCard label="Exécution globale" value={`${tauxGlobal}%`} hint={`${realizedSteps}/${totalSteps} étapes`} tone="green" icon={<TrendingUp className="h-4 w-4" />} href="/ppm" />
+        <StatCard label="Marchés en retard" value={enRetard} tone={enRetard ? "red" : "green"} icon={<AlertTriangle className="h-4 w-4" />} href="/ppm?retard=1" />
+        <StatCard label="Tiers à risque" value={tiersARisque} hint="élevé / critique" tone={tiersARisque ? "red" : "green"} icon={<ShieldCheck className="h-4 w-4" />} href="/tiers" />
+        <StatCard label="Alertes actives" value={activeAlerts} hint="voir les alertes" tone="amber" icon={<Bell className="h-4 w-4" />} href="/alertes" />
+        <StatCard label="Budget total" value={formatCompactFC(budgetTotal)} tone="violet" icon={<Wallet className="h-4 w-4" />} href="/ppm" />
+        <StatCard label="Contractualisé" value={formatCompactFC(contractualise)} tone="slate" icon={<FileSignature className="h-4 w-4" />} href="/contrats" />
       </div>
 
       <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -91,13 +91,14 @@ export default async function DashboardPage() {
           <CardHeader title="Alertes prioritaires" action={<Link href="/alertes" className="text-xs text-brand-600 hover:underline">Tout voir</Link>} />
           <CardBody className="space-y-2">
             {topAlerts.slice(0, 6).map((a) => (
-              <div key={a.id} className="flex items-start gap-2 border-b border-slate-50 pb-2 last:border-0">
+              <Link key={a.id} href={a.market ? `/ppm/${a.market.id}` : "/alertes"}
+                className="flex items-start gap-2 rounded-md border-b border-slate-50 pb-2 last:border-0 hover:bg-slate-50">
                 <AlertSeverityBadge value={a.severity} />
                 <div className="min-w-0">
                   <p className="truncate text-sm text-slate-700">{a.message}</p>
-                  {a.market && <Link href={`/ppm/${a.market.id}`} className="text-xs text-brand-600 hover:underline">{a.market.reference}</Link>}
+                  {a.market && <span className="text-xs text-brand-600">{a.market.reference}</span>}
                 </div>
-              </div>
+              </Link>
             ))}
             {topAlerts.length === 0 && <EmptyState title="Aucune alerte active." />}
           </CardBody>

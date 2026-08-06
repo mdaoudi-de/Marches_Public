@@ -12,7 +12,7 @@ import { NATURE_LABELS, MARKET_STATUS_LABELS, PROCEDURE_LABELS, label } from "@/
 export default async function PpmPage({
   searchParams,
 }: {
-  searchParams: Promise<{ nature?: string; status?: string; year?: string; q?: string; direction?: string }>;
+  searchParams: Promise<{ nature?: string; status?: string; year?: string; q?: string; direction?: string; retard?: string }>;
 }) {
   const sp = await searchParams;
   const user = await getCurrentUser();
@@ -25,11 +25,13 @@ export default async function PpmPage({
   if (sp.direction) where.directionId = Number(sp.direction);
   if (sp.q) where.OR = [{ intitule: { contains: sp.q } }, { reference: { contains: sp.q } }];
 
-  const markets = await prisma.market.findMany({
+  const all = await prisma.market.findMany({
     where,
     orderBy: { reference: "asc" },
     include: { steps: true, awardedSupplier: { select: { name: true } }, direction: { select: { name: true } } },
   });
+  // Filtre « en retard » (calculé, comme l'avancement) — utilisé par le tableau de bord.
+  const markets = sp.retard === "1" ? all.filter((m) => marketProgress(m.steps).enRetard > 0) : all;
 
   const years = [...new Set((await prisma.market.findMany({ select: { fiscalYear: true } })).map((m) => m.fiscalYear))].sort();
   const directions = await prisma.direction.findMany({ where: { active: true }, orderBy: { name: "asc" } });
