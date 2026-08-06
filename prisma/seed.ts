@@ -75,7 +75,7 @@ interface MarketSpec {
 
 const MARKETS: MarketSpec[] = [
   // Travaux
-  { ref: "T-2026-001", intitule: "Construction d'un bâtiment administratif R+3", templateKey: "TRAVAUX_PREQUAL", budget: 3_800_000_000, scenario: "exec_late", start: "2026-01-08", contractFactor: 1.06, supplier: "CONGO BÂTIR SARL" },
+  { ref: "T-2026-001", intitule: "Construction d'un bâtiment administratif R+3", templateKey: "TRAVAUX_OUVERT", budget: 3_800_000_000, scenario: "exec_late", start: "2026-01-08", contractFactor: 1.06, supplier: "CONGO BÂTIR SARL" },
   { ref: "T-2026-002", intitule: "Réhabilitation de la voirie urbaine (tronçon Nord)", templateKey: "TRAVAUX_OUVERT", budget: 2_450_000_000, scenario: "clot", start: "2026-01-15", contractFactor: 0.97, supplier: "ROUTES & OUVRAGES SA" },
   { ref: "T-2026-003", intitule: "Construction d'un forage et château d'eau", templateKey: "TRAVAUX_OUVERT", budget: 890_000_000, scenario: "lance_overdue", start: "2026-05-05" },
   { ref: "T-2026-004", intitule: "Extension du réseau électrique basse tension", templateKey: "TRAVAUX_SANS_REVUE", budget: 1_250_000_000, scenario: "attrib", start: "2026-05-10", contractFactor: 1.0, supplier: "ELEC CONGO SARL" },
@@ -87,7 +87,7 @@ const MARKETS: MarketSpec[] = [
   { ref: "F-2026-001", intitule: "Acquisition de véhicules de service", templateKey: "FOURN_OUVERT", budget: 980_000_000, scenario: "exec_ontime", start: "2026-01-20", contractFactor: 0.99, supplier: "AUTO DISTRIB CONGO" },
   { ref: "F-2026-002", intitule: "Fourniture de matériel informatique", templateKey: "FOURN_OUVERT", budget: 340_000_000, scenario: "clot", start: "2026-02-05", contractFactor: 0.95, supplier: "INFOTECH SARL" },
   { ref: "F-2026-003", intitule: "Fourniture de mobilier de bureau", templateKey: "FOURN_COTATION", budget: 45_000_000, scenario: "exec_late", start: "2026-04-01", contractFactor: 1.08, supplier: "MEUBLES DU FLEUVE" },
-  { ref: "F-2026-004", intitule: "Acquisition de groupes électrogènes", templateKey: "FOURN_PREQUAL", budget: 1_150_000_000, scenario: "lance_overdue", start: "2026-03-10" },
+  { ref: "F-2026-004", intitule: "Acquisition de groupes électrogènes", templateKey: "FOURN_OUVERT", budget: 1_150_000_000, scenario: "lance_overdue", start: "2026-03-10" },
   { ref: "F-2026-005", intitule: "Fourniture de carburant (accord-cadre annuel)", templateKey: "FOURN_OUVERT", budget: 2_000_000_000, scenario: "exec_ontime", start: "2026-01-12", contractFactor: 1.0, supplier: "PÉTRO CONGO" },
   { ref: "F-2026-006", intitule: "Fournitures de bureau (marché à bons de commande)", templateKey: "FOURN_COTATION", budget: 120_000_000, scenario: "exec_ontime", start: "2026-02-20", contractFactor: 1.0, supplier: "PAPETERIE CENTRALE" },
   { ref: "F-2026-007", intitule: "Acquisition d'équipements médicaux", templateKey: "FOURN_SANS_REVUE", budget: 760_000_000, scenario: "prevu", start: "2026-08-15" },

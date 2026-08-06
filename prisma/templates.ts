@@ -50,41 +50,6 @@ const CONCLUSION_PI = [
 export const TEMPLATES: TemplateDef[] = [
   /* ------------------------------------------------------------- Travaux */
   {
-    key: "TRAVAUX_PREQUAL",
-    name: "Travaux — Appel d'offres avec pré-qualification",
-    nature: "TRAVAUX",
-    procedureType: "AO_RESTREINT",
-    requiresPrequalification: true,
-    requiresRevuePrealable: true,
-    phases: [
-      {
-        name: "Phase 1 : Pré-qualification",
-        steps: [
-          "Études et élaboration du DPQ",
-          "Non-objection sur DPQ",
-          "Publication de l'APQ",
-          "Date limite de dépôt des candidatures",
-          "Évaluation des candidatures",
-          "Non-objection sur rapport d'évaluation",
-        ],
-      },
-      {
-        name: "Phase 2 : Appel d'offres",
-        steps: [
-          "Élaboration du DAO",
-          "Non-objection sur DAO",
-          "Publication de l'AAO",
-          "Date limite de dépôt des offres",
-        ],
-      },
-      {
-        name: "Phase 3 : Évaluation des offres",
-        steps: ["Évaluation des offres", "Non-objection sur rapport d'évaluation", "Publication de l'attribution"],
-      },
-      { name: "Phase 4 : Conclusion et notification", steps: CONCLUSION_TRAVAUX },
-    ],
-  },
-  {
     key: "TRAVAUX_OUVERT",
     name: "Travaux — Appel d'offres ouvert (avec revue préalable)",
     nature: "TRAVAUX",
@@ -124,36 +89,6 @@ export const TEMPLATES: TemplateDef[] = [
   },
 
   /* --------------------------------------------------------- Fournitures */
-  {
-    key: "FOURN_PREQUAL",
-    name: "Fournitures & Services — AO avec pré-qualification",
-    nature: "FOURNITURES_SERVICES",
-    procedureType: "AO_RESTREINT",
-    requiresPrequalification: true,
-    requiresRevuePrealable: true,
-    phases: [
-      {
-        name: "Phase 1 : Pré-qualification",
-        steps: [
-          "Élaboration du DPQ",
-          "Non-objection sur DPQ",
-          "Publication de l'APQ",
-          "Date limite de dépôt des candidatures",
-          "Évaluation des candidatures",
-          "Non-objection sur rapport d'évaluation",
-        ],
-      },
-      {
-        name: "Phase 2 : Appel d'offres",
-        steps: ["Élaboration du DAO", "Non-objection sur DAO", "Publication de l'AAO", "Date limite de dépôt des offres"],
-      },
-      {
-        name: "Phase 3 : Évaluation des offres",
-        steps: ["Évaluation des offres", "Non-objection sur rapport d'évaluation", "Publication de l'attribution"],
-      },
-      { name: "Phase 4 : Conclusion et notification", steps: CONCLUSION_FOURN },
-    ],
-  },
   {
     key: "FOURN_OUVERT",
     name: "Fournitures & Services — AO ouvert (avec revue préalable)",
