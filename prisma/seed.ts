@@ -270,6 +270,8 @@ async function main() {
         budgetAmountFC: usd(spec.budget),
         budgetCode: `${tpl.nature.slice(0, 3)}-${spec.ref.slice(-3)}`,
         aoNumber: `AO/${FISCAL_YEAR}/${spec.ref}`,
+        // N° AMI : renseigné pour les prestations intellectuelles (l'AMI vise les consultants).
+        amiNumber: tpl.nature === "PRESTATIONS_INTELLECTUELLES" ? `AMI/${FISCAL_YEAR}/${spec.ref}` : null,
         fiscalYear: FISCAL_YEAR,
         status: RESILIED.has(spec.ref) ? "RESILIE" : statusFor(spec.scenario),
         contractAmountFC: contractAmount != null ? usd(contractAmount) : null,
@@ -540,12 +542,12 @@ async function seedContracts(
 async function seedPurchaseRequests(users: Record<string, { id: number }>, suppliers: Record<string, { id: number }>) {
   console.log("→ Achats sous seuil…");
   const reqs = [
-    { ref: "DA-2026-001", desc: "Fournitures de papeterie (T3)", amount: 2_800_000, status: "PAYEE", supplier: "PAPETERIE CENTRALE", req: "2026-05-04", dec: "2026-05-06", pay: { amount: 2_800_000, due: "2026-05-20", paid: "2026-05-22", status: "PAYE" } },
-    { ref: "DA-2026-002", desc: "Réparation de climatiseurs", amount: 1_500_000, status: "APPROUVEE", req: "2026-06-20", dec: "2026-06-24" },
-    { ref: "DA-2026-003", desc: "Consommables informatiques", amount: 3_200_000, status: "COMMANDEE", supplier: "INFOTECH SARL", req: "2026-06-10", dec: "2026-06-12", pay: { amount: 3_200_000, due: "2026-07-10", status: "EN_ATTENTE" } },
-    { ref: "DA-2026-004", desc: "Petit mobilier d'appoint", amount: 900_000, status: "DEMANDE", req: "2026-07-08" },
-    { ref: "DA-2026-005", desc: "Entretien et vidange des véhicules", amount: 4_100_000, status: "PAYEE", supplier: "AUTO DISTRIB CONGO", req: "2026-04-15", dec: "2026-04-18", pay: { amount: 4_100_000, due: "2026-05-01", paid: "2026-05-03", status: "PAYE" } },
-    { ref: "DA-2026-006", desc: "Fournitures sanitaires", amount: 650_000, status: "REJETEE", req: "2026-06-28", dec: "2026-07-01" },
+    { ref: "DA-2026-001", desc: "Fournitures de papeterie (T3)", amount: 2_800_000, budgetCode: "ACH-001", procedureType: "DEMANDE_COTATION", status: "PAYEE", supplier: "PAPETERIE CENTRALE", req: "2026-05-04", dec: "2026-05-06", pay: { amount: 2_800_000, due: "2026-05-20", paid: "2026-05-22", status: "PAYE" } },
+    { ref: "DA-2026-002", desc: "Réparation de climatiseurs", amount: 1_500_000, budgetCode: "ACH-002", procedureType: "DEMANDE_COTATION", status: "APPROUVEE", req: "2026-06-20", dec: "2026-06-24" },
+    { ref: "DA-2026-003", desc: "Consommables informatiques", amount: 3_200_000, budgetCode: "ACH-003", procedureType: "CONSULTATION_FOURNISSEURS", status: "COMMANDEE", supplier: "INFOTECH SARL", req: "2026-06-10", dec: "2026-06-12", pay: { amount: 3_200_000, due: "2026-07-10", status: "EN_ATTENTE" } },
+    { ref: "DA-2026-004", desc: "Petit mobilier d'appoint", amount: 900_000, budgetCode: "ACH-004", procedureType: "DEMANDE_COTATION", status: "DEMANDE", req: "2026-07-08" },
+    { ref: "DA-2026-005", desc: "Entretien et vidange des véhicules", amount: 4_100_000, budgetCode: "ACH-005", procedureType: "CONSULTATION_FOURNISSEURS", status: "PAYEE", supplier: "AUTO DISTRIB CONGO", req: "2026-04-15", dec: "2026-04-18", pay: { amount: 4_100_000, due: "2026-05-01", paid: "2026-05-03", status: "PAYE" } },
+    { ref: "DA-2026-006", desc: "Fournitures sanitaires", amount: 650_000, budgetCode: "ACH-006", procedureType: "DEMANDE_COTATION", status: "REJETEE", req: "2026-06-28", dec: "2026-07-01" },
   ];
   for (const r of reqs) {
     await prisma.purchaseRequest.create({
@@ -554,6 +556,8 @@ async function seedPurchaseRequests(users: Record<string, { id: number }>, suppl
         requesterId: users.prep.id,
         description: r.desc,
         estimatedAmountFC: usd(r.amount),
+        budgetCode: r.budgetCode,
+        procedureType: r.procedureType,
         status: r.status,
         supplierId: r.supplier ? suppliers[r.supplier].id : null,
         requestDate: d(r.req),

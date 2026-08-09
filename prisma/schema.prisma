@@ -108,6 +108,7 @@ model Market {
   budgetAmountFC       Float
   budgetCode           String?
   aoNumber             String?
+  amiNumber            String? // N° d'appel à manifestation d'intérêt (fiche d'identification PPM)
   contractingAuthority String             @default("FONAREV") // autorité contractante
   directionId          Int?
   fiscalYear           Int
@@ -349,6 +350,8 @@ model PurchaseRequest {
   requester         User      @relation("RequestRequester", fields: [requesterId], references: [id])
   description       String
   estimatedAmountFC Float
+  budgetCode        String? // fiche d'identification PPM
+  procedureType     String? // méthode de passation (ex. DEMANDE_COTATION | CONSULTATION_FOURNISSEURS)
   status            String    @default("DEMANDE") // DEMANDE | APPROUVEE | COMMANDEE | PAYEE | REJETEE
   supplierId        Int?
   supplier          Supplier? @relation(fields: [supplierId], references: [id])
