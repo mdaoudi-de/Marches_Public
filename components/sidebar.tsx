@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   ClipboardList,
+  FileSpreadsheet,
   Gavel,
   FileSignature,
   ShoppingCart,
@@ -28,6 +29,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Tableau de bord", module: "DASHBOARD", icon: LayoutDashboard },
   { href: "/ppm", label: "Plan de passation", module: "PPM", icon: ClipboardList },
+  { href: "/ppm/identification", label: "Identification", module: "PPM", icon: FileSpreadsheet },
   { href: "/passation", label: "Passation", module: "PASSATION", icon: Gavel },
   { href: "/contrats", label: "Contrats & exécution", module: "CONTRATS", icon: FileSignature },
   { href: "/achats", label: "Achats sous seuil", module: "ACHATS", icon: ShoppingCart },

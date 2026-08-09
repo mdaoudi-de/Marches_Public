@@ -20,10 +20,16 @@ export async function GET(req: Request) {
     include: { steps: { orderBy: { order: "asc" } } },
   });
 
+  // Achats sous seuil (fiche d'identification) — uniquement pour l'export global.
+  const achats = marketId ? [] : await prisma.purchaseRequest.findMany({
+    orderBy: { reference: "asc" },
+    select: { description: true, estimatedAmountFC: true, budgetCode: true, procedureType: true },
+  });
+
   const data: ExportMarket[] = markets.map((m) => ({
     reference: m.reference, intitule: m.intitule, nature: m.nature, procedureType: m.procedureType,
     budgetAmountFC: m.budgetAmountFC, contractAmountFC: m.contractAmountFC, status: m.status,
-    budgetCode: m.budgetCode, steps: m.steps,
+    budgetCode: m.budgetCode, amiNumber: m.amiNumber, steps: m.steps,
   }));
 
   await logAudit({ userId: user.id, action: "EXPORT", module: "PPM", detail: `Export ${format} du PPM${marketId ? ` (${markets[0]?.reference})` : ""}` });
@@ -35,7 +41,7 @@ export async function GET(req: Request) {
       headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="PPM${suffix}.pdf"` },
     });
   }
-  const buf = await buildPpmExcel(data);
+  const buf = await buildPpmExcel(data, achats);
   return new NextResponse(new Uint8Array(buf), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

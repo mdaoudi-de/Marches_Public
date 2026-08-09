@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Download } from "lucide-react";
+import { Plus, Download, FileSpreadsheet } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { can } from "@/lib/rbac";
@@ -43,6 +43,9 @@ export default async function PpmPage({
         subtitle={`${markets.length} marché(s) — suivi Prévu / Réalisé et écarts`}
         actions={
           <>
+            <LinkButton href="/ppm/identification" variant="outline">
+              <FileSpreadsheet className="h-4 w-4" /> Identification
+            </LinkButton>
             <LinkButton href="/api/export/ppm" variant="outline">
               <Download className="h-4 w-4" /> Export Excel
             </LinkButton>

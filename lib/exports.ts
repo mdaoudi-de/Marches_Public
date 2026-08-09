@@ -7,6 +7,7 @@ import {
   RUBRIC_LABELS, CONTROL_LABELS, RISK_LEVEL_LABELS, DECISION_LABELS,
   DD_QUESTION_LABELS, ANSWER_LABELS, DD_RISKY_ANSWER, label,
 } from "@/lib/enums";
+import { buildIdentificationGroups, IDENT_COLUMNS, type IdentGroup, type IdentPurchase } from "@/lib/identification";
 
 type StepRow = {
   phaseName: string; stepName: string; stepKind: string;
@@ -16,7 +17,7 @@ type StepRow = {
 export type ExportMarket = {
   reference: string; intitule: string; nature: string; procedureType: string;
   budgetAmountFC: number; contractAmountFC: number | null; status: string;
-  budgetCode: string | null; steps: StepRow[];
+  budgetCode: string | null; amiNumber: string | null; steps: StepRow[];
 };
 
 const NATURES: (keyof typeof NATURE_LABELS)[] = ["TRAVAUX", "FOURNITURES_SERVICES", "PRESTATIONS_INTELLECTUELLES"];
@@ -25,9 +26,34 @@ const NATURES: (keyof typeof NATURE_LABELS)[] = ["TRAVAUX", "FOURNITURES_SERVICE
 const isPrequalPhase = (phaseName: string) => /pr[ée]-?qualification/i.test(phaseName);
 
 /* ------------------------------------------------------------------- Excel */
-export async function buildPpmExcel(markets: ExportMarket[]): Promise<Buffer> {
+/** Insère la table « Identification du projet / marché » (retour référent). */
+function addIdentificationTable(ws: ExcelJS.Worksheet, group: IdentGroup | undefined) {
+  if (!group) return;
+  const banner = ws.addRow(["IDENTIFICATION DU PROJET / MARCHÉ"]);
+  banner.font = { bold: true, size: 11, color: { argb: "FF0D9488" } };
+  const hr = ws.addRow([...IDENT_COLUMNS]);
+  hr.font = { bold: true };
+  hr.eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF1F5F9" } }));
+  for (const r of group.rows) {
+    ws.addRow([
+      r.intitule,
+      formatFC(r.montantUSD),
+      r.budgetCode ?? "—",
+      r.amiNumber ?? "—",
+      r.procedureType ? label(PROCEDURE_LABELS, r.procedureType) : "—",
+    ]);
+  }
+  const total = ws.addRow(["Coût Total", formatFC(group.total)]);
+  total.font = { bold: true };
+}
+
+export async function buildPpmExcel(markets: ExportMarket[], achats: IdentPurchase[] = []): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "POC Suivi des marchés publics";
+  wb.creator = "Probitech — Suivi des marchés publics";
+
+  const identByKey: Record<string, IdentGroup> = Object.fromEntries(
+    buildIdentificationGroups(markets, achats).map((g) => [g.key, g]),
+  );
 
   for (const nature of NATURES) {
     const list = markets.filter((m) => m.nature === nature);
@@ -37,6 +63,10 @@ export async function buildPpmExcel(markets: ExportMarket[]): Promise<Buffer> {
     const title = ws.addRow(["PLAN DE PASSATION DES MARCHÉS — " + NATURE_LABELS[nature]]);
     title.font = { bold: true, size: 13, color: { argb: "FF1D2F69" } };
     ws.addRow(["Période : exercice budgétaire 2026"]).font = { italic: true, color: { argb: "FF888888" } };
+    ws.addRow([]);
+
+    // Fiche d'identification (récapitulatif) en tête de feuille.
+    addIdentificationTable(ws, identByKey[nature]);
     ws.addRow([]);
 
     if (list.length === 0) { ws.addRow(["(Aucun marché)"]); continue; }
@@ -70,6 +100,18 @@ export async function buildPpmExcel(markets: ExportMarket[]): Promise<Buffer> {
       }
       ws.addRow([]);
     }
+  }
+
+  // Feuille « Achats sous seuil » — uniquement la fiche d'identification (pas de phases).
+  const achatGroup = identByKey["ACHAT"];
+  if (achatGroup && achatGroup.rows.length > 0) {
+    const ws = wb.addWorksheet("Achats sous seuil");
+    ws.columns = [{ width: 40 }, { width: 24 }, { width: 16 }, { width: 16 }, { width: 26 }];
+    const title = ws.addRow(["ACHATS SOUS SEUIL — IDENTIFICATION"]);
+    title.font = { bold: true, size: 13, color: { argb: "FF1D2F69" } };
+    ws.addRow(["Période : exercice budgétaire 2026"]).font = { italic: true, color: { argb: "FF888888" } };
+    ws.addRow([]);
+    addIdentificationTable(ws, achatGroup);
   }
 
   const arrayBuffer = await wb.xlsx.writeBuffer();
