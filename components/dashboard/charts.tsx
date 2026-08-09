@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   PieChart, Pie, Cell, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
 } from "recharts";
+import { cn } from "@/lib/utils";
 
 const COLORS: Record<string, string> = {
   blue: "#3563eb", green: "#10b981", amber: "#f59e0b", red: "#ef4444",
@@ -12,6 +14,37 @@ const COLORS: Record<string, string> = {
 };
 
 type Point = { name: string; value: number; color?: string; href?: string };
+
+/**
+ * Légende cliquable sous un graphique. Chaque entrée est un vrai lien `<a>`
+ * (rendu côté serveur, donc cliquable même sans hydratation) : cible large et
+ * évidente, qui règle le « clic dans une zone morte du graphique » remonté par
+ * le référent (centre du donut, espaces entre barres, libellés d'axe…).
+ */
+export function ChartLegend({ data, unit }: { data: Point[]; unit?: string }) {
+  if (!data.length) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-1.5">
+      {data.map((d, i) => {
+        const inner = (
+          <>
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLORS[d.color ?? "slate"] ?? "#64748b" }} />
+            <span className="truncate">{d.name}</span>
+            <span className="font-semibold text-slate-700">{d.value}{unit ? ` ${unit}` : ""}</span>
+          </>
+        );
+        const base = "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs text-slate-600";
+        return d.href ? (
+          <Link key={i} href={d.href} className={cn(base, "border-slate-200 transition-colors hover:border-brand-300 hover:bg-slate-50")}>
+            {inner}
+          </Link>
+        ) : (
+          <span key={i} className={cn(base, "border-slate-200")}>{inner}</span>
+        );
+      })}
+    </div>
+  );
+}
 
 export function StatusDonut({ data }: { data: Point[] }) {
   const router = useRouter();

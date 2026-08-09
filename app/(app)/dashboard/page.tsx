@@ -3,13 +3,24 @@ import { Briefcase, TrendingUp, AlertTriangle, Bell, Wallet, FileSignature, Shie
 import { prisma } from "@/lib/prisma";
 import { PageHeader, StatCard, Card, CardHeader, CardBody, EmptyState } from "@/components/ui";
 import { AlertSeverityBadge } from "@/components/badges";
-import { StatusDonut, SimpleBar, HBar } from "@/components/dashboard/charts";
+import { StatusDonut, SimpleBar, HBar, ChartLegend } from "@/components/dashboard/charts";
 import { marketProgress } from "@/lib/ecarts";
 import { formatCompactFC, formatDateTime, humanDelay } from "@/lib/utils";
 import {
   MARKET_STATUS_LABELS, MARKET_STATUS_TONE, NATURE_SHORT, ALERT_TYPE_LABELS,
   AUDIT_ACTION_LABELS, label,
 } from "@/lib/enums";
+
+/** Page de destination d'une entrée du journal d'audit (rend « Activité récente » cliquable). */
+const MODULE_PATH: Record<string, string> = {
+  PPM: "/ppm", PASSATION: "/passation", CONTRATS: "/contrats", ACHATS: "/achats",
+  FOURNISSEURS: "/fournisseurs", GED: "/ged", TIERS: "/tiers", ALERTES: "/alertes", ADMIN: "/admin/journal",
+};
+function auditHref(e: { module: string; entityType: string | null; entityId: number | null }): string {
+  if (e.entityId && e.entityType === "Market") return `/ppm/${e.entityId}`;
+  if (e.entityId && e.entityType === "ThirdPartyProfile") return `/tiers/${e.entityId}`;
+  return MODULE_PATH[e.module] ?? "/admin/journal";
+}
 
 export default async function DashboardPage() {
   const markets = await prisma.market.findMany({ include: { steps: true } });
@@ -38,10 +49,10 @@ export default async function DashboardPage() {
     .filter((d) => d.value > 0);
 
   const natureData = (Object.keys(NATURE_SHORT) as (keyof typeof NATURE_SHORT)[])
-    .map((k) => ({ name: NATURE_SHORT[k], value: markets.filter((m) => m.nature === k).length, href: `/ppm?nature=${k}` }));
+    .map((k) => ({ name: NATURE_SHORT[k], value: markets.filter((m) => m.nature === k).length, color: "violet", href: `/ppm?nature=${k}` }));
 
   const alertTypeData = (Object.keys(ALERT_TYPE_LABELS) as (keyof typeof ALERT_TYPE_LABELS)[])
-    .map((k) => ({ name: label(ALERT_TYPE_LABELS, k).split(" ").slice(0, 2).join(" "), value: topAlerts.filter((a) => a.type === k).length, href: "/alertes" }))
+    .map((k) => ({ name: label(ALERT_TYPE_LABELS, k).split(" ").slice(0, 2).join(" "), value: topAlerts.filter((a) => a.type === k).length, color: "amber", href: "/alertes" }))
     .filter((d) => d.value > 0);
 
   const topRetards = progresses
@@ -68,23 +79,43 @@ export default async function DashboardPage() {
 
       <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>
-          <CardHeader title="Marchés par statut" />
-          <CardBody><StatusDonut data={statusData} /></CardBody>
+          <CardHeader title="Marchés par statut" action={<Link href="/ppm" className="text-xs text-brand-600 hover:underline">Voir tout</Link>} />
+          <CardBody>
+            <StatusDonut data={statusData} />
+            <ChartLegend data={statusData} />
+          </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Marchés par nature" />
-          <CardBody><SimpleBar data={natureData} color="violet" /></CardBody>
+          <CardHeader title="Marchés par nature" action={<Link href="/ppm" className="text-xs text-brand-600 hover:underline">Voir tout</Link>} />
+          <CardBody>
+            <SimpleBar data={natureData} color="violet" />
+            <ChartLegend data={natureData} />
+          </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Alertes par type" />
-          <CardBody>{alertTypeData.length ? <SimpleBar data={alertTypeData} color="amber" /> : <EmptyState title="Aucune alerte active." />}</CardBody>
+          <CardHeader title="Alertes par type" action={<Link href="/alertes" className="text-xs text-brand-600 hover:underline">Voir tout</Link>} />
+          <CardBody>
+            {alertTypeData.length ? (
+              <>
+                <SimpleBar data={alertTypeData} color="amber" />
+                <ChartLegend data={alertTypeData} />
+              </>
+            ) : <EmptyState title="Aucune alerte active." />}
+          </CardBody>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-1">
-          <CardHeader title="Retard moyen — top marchés" subtitle="écart prévu/réalisé (jours)" />
-          <CardBody>{topRetards.length ? <HBar data={topRetards} /> : <EmptyState title="Aucun retard." />}</CardBody>
+          <CardHeader title="Retard moyen — top marchés" subtitle="écart prévu/réalisé (jours)" action={<Link href="/ppm?retard=1" className="text-xs text-brand-600 hover:underline">Voir tout</Link>} />
+          <CardBody>
+            {topRetards.length ? (
+              <>
+                <HBar data={topRetards} />
+                <ChartLegend data={topRetards} unit="j" />
+              </>
+            ) : <EmptyState title="Aucun retard." />}
+          </CardBody>
         </Card>
 
         <Card className="lg:col-span-1">
@@ -105,13 +136,14 @@ export default async function DashboardPage() {
         </Card>
 
         <Card className="lg:col-span-1">
-          <CardHeader title="Activité récente" subtitle="journal d'audit" />
+          <CardHeader title="Activité récente" subtitle="journal d'audit" action={<Link href="/admin/journal" className="text-xs text-brand-600 hover:underline">Tout voir</Link>} />
           <CardBody className="space-y-2">
             {audit.map((e) => (
-              <div key={e.id} className="border-b border-slate-50 pb-2 text-sm last:border-0">
+              <Link key={e.id} href={auditHref(e)}
+                className="block rounded-md border-b border-slate-50 pb-2 text-sm last:border-0 hover:bg-slate-50">
                 <p className="text-slate-700"><span className="font-medium">{label(AUDIT_ACTION_LABELS, e.action)}</span> — {e.detail}</p>
                 <p className="text-xs text-slate-400">{e.user?.fullName ?? "Système"} · {formatDateTime(e.createdAt)}</p>
-              </div>
+              </Link>
             ))}
           </CardBody>
         </Card>
