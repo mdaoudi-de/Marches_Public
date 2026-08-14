@@ -1,93 +1,150 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard,
-  ClipboardList,
-  FileSpreadsheet,
-  Gavel,
-  FileSignature,
-  ShoppingCart,
-  Building2,
-  ShieldCheck,
-  FolderOpen,
-  Bell,
-  Settings,
-} from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { canView } from "@/lib/rbac";
-import type { AppModule } from "@/lib/enums";
 import { cn } from "@/lib/utils";
+import { BrandLockup, BrandMark } from "@/components/brand";
+import { NAV_SECTIONS, activeNavHref } from "@/components/nav-items";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-interface NavItem {
-  href: string;
-  label: string;
-  module: AppModule;
-  icon: React.ComponentType<{ className?: string }>;
-}
+const COLLAPSE_KEY = "pbt.sidebar.collapsed";
 
-const NAV: NavItem[] = [
-  { href: "/dashboard", label: "Tableau de bord", module: "DASHBOARD", icon: LayoutDashboard },
-  { href: "/ppm", label: "Plan de passation", module: "PPM", icon: ClipboardList },
-  { href: "/ppm/identification", label: "Identification", module: "PPM", icon: FileSpreadsheet },
-  { href: "/passation", label: "Passation", module: "PASSATION", icon: Gavel },
-  { href: "/contrats", label: "Contrats & exécution", module: "CONTRATS", icon: FileSignature },
-  { href: "/achats", label: "Achats sous seuil", module: "ACHATS", icon: ShoppingCart },
-  { href: "/fournisseurs", label: "Fournisseurs", module: "FOURNISSEURS", icon: Building2 },
-  { href: "/tiers", label: "Tiers & Due Diligence", module: "TIERS", icon: ShieldCheck },
-  { href: "/ged", label: "Documents (GED)", module: "GED", icon: FolderOpen },
-  { href: "/alertes", label: "Alertes", module: "ALERTES", icon: Bell },
-  { href: "/admin", label: "Administration", module: "ADMIN", icon: Settings },
-];
-
-export function Sidebar({ role, alertCount }: { role: string; alertCount: number }) {
+/**
+ * Contenu de navigation — partagé entre la barre latérale (bureau)
+ * et le tiroir mobile, afin qu'ils ne divergent jamais.
+ */
+export function SidebarNav({
+  role,
+  alertCount,
+  collapsed = false,
+  onNavigate,
+}: {
+  role: string;
+  alertCount: number;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
-  const items = NAV.filter((i) => canView(role, i.module));
+  const sections = NAV_SECTIONS.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => canView(role, i.module)),
+  })).filter((s) => s.items.length > 0);
+
+  const active = activeNavHref(
+    pathname,
+    sections.flatMap((s) => s.items.map((i) => i.href)),
+  );
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-slate-800 bg-slate-900 text-slate-300">
-      <div className="flex items-center gap-2 px-4 py-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-brand-400 to-brand-600 text-sm font-bold text-white shadow-sm">
-          PT
-        </div>
-        <div className="leading-tight">
-          <p className="text-sm font-semibold text-white">Probitech</p>
-          <p className="text-[11px] text-brand-300">FONAREV</p>
-        </div>
-      </div>
+    <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      {sections.map((section) => (
+        <div key={section.title}>
+          {!collapsed && (
+            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-sidebar-section">
+              {section.title}
+            </p>
+          )}
+          <div className="space-y-0.5">
+            {section.items.map((item) => {
+              const Icon = item.icon;
+              const isActive = active === item.href;
+              const badge = item.module === "ALERTES" && alertCount > 0 ? alertCount : null;
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-2">
-        {items.map((item) => {
-          const active = pathname === item.href || pathname.startsWith(item.href + "/");
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm transition-colors",
-                active
-                  ? "bg-brand-600 text-white"
-                  : "text-slate-300 hover:bg-slate-800 hover:text-white",
-              )}
-            >
-              <span className="flex items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0" />
-                {item.label}
-              </span>
-              {item.module === "ALERTES" && alertCount > 0 && (
-                <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                  {alertCount}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </nav>
+              const link = (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={onNavigate}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors",
+                    collapsed && "justify-center px-0",
+                    isActive
+                      ? "bg-brand-600/15 font-medium text-white"
+                      : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-white",
+                  )}
+                >
+                  {isActive && (
+                    <span aria-hidden className="absolute inset-y-1.5 left-0 w-0.5 rounded-r-full bg-brand-400" />
+                  )}
+                  <Icon className={cn("h-4 w-4 shrink-0", isActive && "text-brand-300")} />
+                  {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
+                  {badge !== null &&
+                    (collapsed ? (
+                      <span className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500" />
+                    ) : (
+                      <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white tabular-nums">
+                        {badge}
+                      </span>
+                    ))}
+                </Link>
+              );
 
-      <div className="border-t border-slate-800 px-4 py-3 text-[11px] text-slate-500">
-        Probitech · pour FONAREV
-      </div>
-    </aside>
+              return collapsed ? (
+                <Tooltip key={item.href} delayDuration={0}>
+                  <TooltipTrigger asChild>{link}</TooltipTrigger>
+                  <TooltipContent side="right">{item.label}</TooltipContent>
+                </Tooltip>
+              ) : (
+                link
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export function Sidebar({ role, alertCount }: { role: string; alertCount: number }) {
+  const [collapsed, setCollapsed] = React.useState(false);
+
+  // Préférence restaurée après montage : évite toute divergence d'hydratation.
+  React.useEffect(() => {
+    setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "1");
+  }, []);
+
+  const toggle = () => {
+    setCollapsed((c) => {
+      window.localStorage.setItem(COLLAPSE_KEY, c ? "0" : "1");
+      return !c;
+    });
+  };
+
+  return (
+    <TooltipProvider>
+      <aside
+        className={cn(
+          "hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 lg:flex",
+          collapsed ? "w-[68px]" : "w-64",
+        )}
+      >
+        <div className={cn("flex items-center px-4 py-4", collapsed && "justify-center px-0")}>
+          <Link href="/dashboard" aria-label="Probitech — tableau de bord">
+            {collapsed ? <BrandMark /> : <BrandLockup subtitle="FONAREV" />}
+          </Link>
+        </div>
+
+        <SidebarNav role={role} alertCount={alertCount} collapsed={collapsed} />
+
+        <div className="border-t border-sidebar-border p-2">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-white",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            {!collapsed && <span>Replier</span>}
+          </button>
+        </div>
+      </aside>
+    </TooltipProvider>
   );
 }
