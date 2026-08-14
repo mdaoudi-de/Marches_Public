@@ -1,11 +1,16 @@
 import Link from "next/link";
-import { Briefcase, TrendingUp, AlertTriangle, Bell, Wallet, FileSignature, ShieldCheck } from "lucide-react";
+import {
+  Briefcase, TrendingUp, AlertTriangle, Bell, Wallet, FileSignature, ShieldCheck, Layers,
+} from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { PageHeader, StatCard, Card, CardHeader, CardBody, EmptyState } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { Card, CardHeader, CardBody, EmptyState, TileCard } from "@/components/ui";
 import { AlertSeverityBadge } from "@/components/badges";
 import { StatusDonut, SimpleBar, HBar, ChartLegend } from "@/components/dashboard/charts";
+import { DashboardHero } from "@/components/dashboard/hero";
 import { marketProgress } from "@/lib/ecarts";
 import { formatCompactFC, formatDateTime, humanDelay } from "@/lib/utils";
+import { CONTRACTING_AUTHORITY, today } from "@/lib/config";
 import {
   MARKET_STATUS_LABELS, MARKET_STATUS_TONE, NATURE_SHORT, ALERT_TYPE_LABELS,
   AUDIT_ACTION_LABELS, label,
@@ -22,7 +27,34 @@ function auditHref(e: { module: string; entityType: string | null; entityId: num
   return MODULE_PATH[e.module] ?? "/admin/journal";
 }
 
+/** Cellule du bandeau d'indicateurs — cliquable dans son intégralité. */
+function Kpi({
+  icon, value, label: text, hint, href, tone = "text-brand-600",
+}: {
+  icon: React.ReactNode;
+  value: React.ReactNode;
+  label: string;
+  hint?: string;
+  href: string;
+  tone?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group flex items-center gap-3 rounded-lg px-4 py-4 transition-colors hover:bg-muted"
+    >
+      <span className={`shrink-0 rounded-lg bg-muted p-2 ${tone} [&_svg]:size-4.5`}>{icon}</span>
+      <div className="min-w-0">
+        <p className="text-xl font-bold leading-tight tabular-nums text-foreground">{value}</p>
+        <p className="truncate text-xs text-muted-foreground">{text}</p>
+        {hint && <p className="truncate text-[11px] text-muted-foreground/70">{hint}</p>}
+      </div>
+    </Link>
+  );
+}
+
 export default async function DashboardPage() {
+  const user = await requireUser();
   const markets = await prisma.market.findMany({ include: { steps: true } });
   const progresses = markets.map((m) => ({ m, p: marketProgress(m.steps) }));
 
@@ -34,8 +66,11 @@ export default async function DashboardPage() {
   const budgetTotal = markets.reduce((s, m) => s + m.budgetAmountFC, 0);
   const contractualise = markets.reduce((s, m) => s + (m.contractAmountFC ?? 0), 0);
 
-  const activeAlerts = await prisma.alert.count({ where: { status: "ACTIVE" } });
-  const tiersARisque = await prisma.thirdPartyProfile.count({ where: { riskLevel: { in: ["ELEVE", "CRITIQUE"] } } });
+  const [activeAlerts, tiersARisque, contractCount] = await Promise.all([
+    prisma.alert.count({ where: { status: "ACTIVE" } }),
+    prisma.thirdPartyProfile.count({ where: { riskLevel: { in: ["ELEVE", "CRITIQUE"] } } }),
+    prisma.contract.count(),
+  ]);
   const topAlerts = await prisma.alert.findMany({
     where: { status: "ACTIVE" },
     include: { market: { select: { id: true, reference: true } } },
@@ -63,37 +98,45 @@ export default async function DashboardPage() {
 
   const audit = await prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 7, include: { user: { select: { fullName: true } } } });
 
+  const dateLabel = today().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
   return (
     <>
-      <PageHeader title="Tableau de bord" subtitle="Pilotage des marchés publics — synthèse au 15/07/2026" />
+      <DashboardHero fullName={user.fullName} organizationName={CONTRACTING_AUTHORITY} dateLabel={dateLabel}>
+        <TileCard label="Marchés" count={markets.length} icon={<Briefcase />} tone="green" href="/ppm" />
+        <TileCard label="Alertes actives" count={activeAlerts} icon={<Bell />} tone="amber" href="/alertes" />
+        <TileCard label="Tiers à risque" count={tiersARisque} icon={<ShieldCheck />} tone="red" href="/tiers" />
+        <TileCard label="Contrats" count={contractCount} icon={<FileSignature />} tone="violet" href="/contrats" />
+      </DashboardHero>
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-        <StatCard label="Marchés" value={markets.length} hint={`${enCours} en cours`} tone="blue" icon={<Briefcase className="h-4 w-4" />} href="/ppm" />
-        <StatCard label="Exécution globale" value={`${tauxGlobal}%`} hint={`${realizedSteps}/${totalSteps} étapes`} tone="green" icon={<TrendingUp className="h-4 w-4" />} href="/ppm" />
-        <StatCard label="Marchés en retard" value={enRetard} tone={enRetard ? "red" : "green"} icon={<AlertTriangle className="h-4 w-4" />} href="/ppm?retard=1" />
-        <StatCard label="Tiers à risque" value={tiersARisque} hint="élevé / critique" tone={tiersARisque ? "red" : "green"} icon={<ShieldCheck className="h-4 w-4" />} href="/tiers" />
-        <StatCard label="Alertes actives" value={activeAlerts} hint="voir les alertes" tone="amber" icon={<Bell className="h-4 w-4" />} href="/alertes" />
-        <StatCard label="Budget total" value={formatCompactFC(budgetTotal)} tone="violet" icon={<Wallet className="h-4 w-4" />} href="/ppm" />
-        <StatCard label="Contractualisé" value={formatCompactFC(contractualise)} tone="slate" icon={<FileSignature className="h-4 w-4" />} href="/contrats" />
-      </div>
+      {/* Bandeau d'indicateurs */}
+      <Card className="mb-5 overflow-hidden">
+        <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
+          <Kpi icon={<Briefcase />} value={markets.length} label="Marchés" hint={`${enCours} en cours`} href="/ppm" />
+          <Kpi icon={<TrendingUp />} value={`${tauxGlobal}%`} label="Exécution globale" hint={`${realizedSteps}/${totalSteps} étapes`} href="/ppm" tone="text-emerald-600" />
+          <Kpi icon={<AlertTriangle />} value={enRetard} label="Marchés en retard" href="/ppm?retard=1" tone={enRetard ? "text-red-600" : "text-emerald-600"} />
+          <Kpi icon={<Wallet />} value={formatCompactFC(budgetTotal)} label="Budget total" href="/ppm" tone="text-violet-600" />
+          <Kpi icon={<Layers />} value={formatCompactFC(contractualise)} label="Contractualisé" href="/contrats" tone="text-blue-600" />
+        </div>
+      </Card>
 
       <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card>
-          <CardHeader title="Marchés par statut" action={<Link href="/ppm" className="text-xs text-brand-600 hover:underline">Voir tout</Link>} />
+          <CardHeader title="Marchés par statut" action={<Link href="/ppm" className="text-xs font-medium text-brand-600 hover:underline">Voir tout</Link>} />
           <CardBody>
             <StatusDonut data={statusData} />
             <ChartLegend data={statusData} />
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Marchés par nature" action={<Link href="/ppm" className="text-xs text-brand-600 hover:underline">Voir tout</Link>} />
+          <CardHeader title="Marchés par nature" action={<Link href="/ppm" className="text-xs font-medium text-brand-600 hover:underline">Voir tout</Link>} />
           <CardBody>
             <SimpleBar data={natureData} color="violet" />
             <ChartLegend data={natureData} />
           </CardBody>
         </Card>
         <Card>
-          <CardHeader title="Alertes par type" action={<Link href="/alertes" className="text-xs text-brand-600 hover:underline">Voir tout</Link>} />
+          <CardHeader title="Alertes par type" action={<Link href="/alertes" className="text-xs font-medium text-brand-600 hover:underline">Voir tout</Link>} />
           <CardBody>
             {alertTypeData.length ? (
               <>
@@ -106,28 +149,28 @@ export default async function DashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-1">
-          <CardHeader title="Retard moyen — top marchés" subtitle="écart prévu/réalisé (jours)" action={<Link href="/ppm?retard=1" className="text-xs text-brand-600 hover:underline">Voir tout</Link>} />
+        <Card>
+          <CardHeader title="Retard moyen — top marchés" subtitle="écart prévu/réalisé (jours)" action={<Link href="/ppm?retard=1" className="text-xs font-medium text-brand-600 hover:underline">Voir tout</Link>} />
           <CardBody>
             {topRetards.length ? (
               <>
-                <HBar data={topRetards} />
+                <HBar data={topRetards} unit="j" />
                 <ChartLegend data={topRetards} unit="j" />
               </>
             ) : <EmptyState title="Aucun retard." />}
           </CardBody>
         </Card>
 
-        <Card className="lg:col-span-1">
-          <CardHeader title="Alertes prioritaires" action={<Link href="/alertes" className="text-xs text-brand-600 hover:underline">Tout voir</Link>} />
-          <CardBody className="space-y-2">
+        <Card>
+          <CardHeader title="Alertes prioritaires" action={<Link href="/alertes" className="text-xs font-medium text-brand-600 hover:underline">Tout voir</Link>} />
+          <CardBody className="space-y-1 p-2">
             {topAlerts.slice(0, 6).map((a) => (
               <Link key={a.id} href={a.market ? `/ppm/${a.market.id}` : "/alertes"}
-                className="flex items-start gap-2 rounded-md border-b border-slate-50 pb-2 last:border-0 hover:bg-slate-50">
+                className="flex items-start gap-2.5 rounded-lg p-2 transition-colors hover:bg-muted">
                 <AlertSeverityBadge value={a.severity} />
                 <div className="min-w-0">
-                  <p className="truncate text-sm text-slate-700">{a.message}</p>
-                  {a.market && <span className="text-xs text-brand-600">{a.market.reference}</span>}
+                  <p className="truncate text-sm text-foreground">{a.message}</p>
+                  {a.market && <span className="text-xs font-medium text-brand-600">{a.market.reference}</span>}
                 </div>
               </Link>
             ))}
@@ -135,14 +178,14 @@ export default async function DashboardPage() {
           </CardBody>
         </Card>
 
-        <Card className="lg:col-span-1">
-          <CardHeader title="Activité récente" subtitle="journal d'audit" action={<Link href="/admin/journal" className="text-xs text-brand-600 hover:underline">Tout voir</Link>} />
-          <CardBody className="space-y-2">
+        <Card>
+          <CardHeader title="Activité récente" subtitle="journal d'audit" action={<Link href="/admin/journal" className="text-xs font-medium text-brand-600 hover:underline">Tout voir</Link>} />
+          <CardBody className="space-y-1 p-2">
             {audit.map((e) => (
               <Link key={e.id} href={auditHref(e)}
-                className="block rounded-md border-b border-slate-50 pb-2 text-sm last:border-0 hover:bg-slate-50">
-                <p className="text-slate-700"><span className="font-medium">{label(AUDIT_ACTION_LABELS, e.action)}</span> — {e.detail}</p>
-                <p className="text-xs text-slate-400">{e.user?.fullName ?? "Système"} · {formatDateTime(e.createdAt)}</p>
+                className="block rounded-lg p-2 text-sm transition-colors hover:bg-muted">
+                <p className="text-foreground"><span className="font-medium">{label(AUDIT_ACTION_LABELS, e.action)}</span> — {e.detail}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{e.user?.fullName ?? "Système"} · {formatDateTime(e.createdAt)}</p>
               </Link>
             ))}
           </CardBody>
